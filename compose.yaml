@@ -1,0 +1,67 @@
+x-postgres-env: &postgres-env
+  PGHOST: db
+  PGPORT: "5432"
+  PGDATABASE: egx_financial_db
+  PGUSER: egx
+  PGPASSWORD: ${EGX_DB_PASSWORD:?Set EGX_DB_PASSWORD in .env}
+
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: egx_financial_db
+      POSTGRES_USER: egx
+      POSTGRES_PASSWORD: ${EGX_DB_PASSWORD:?Set EGX_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+  loader:
+    build:
+      context: .
+      target: loader
+    environment: *postgres-env
+    volumes:
+      - pipeline-data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+
+  web:
+    build:
+      context: .
+      target: web
+    environment: *postgres-env
+    depends_on:
+      db:
+        condition: service_healthy
+      loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=4).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    environment:
+      ANALYTICS_API_URL: http://web:8000
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${EGX_BIND_ADDRESS:-127.0.0.1}:${EGX_PORT:-8000}:3000"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  pipeline-data:

@@ -1,0 +1,9 @@
+data/
+__pycache__/
+.venv/
+.env
+.vercel/
+.pipeline-data/
+coverage-audit.json
+coverage-gaps.csv
+__pycache__/

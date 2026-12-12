@@ -1,0 +1,20 @@
+[
+  {
+    "ticker": "ETEL",
+    "url": "https://ir.te.eg/IRMedia/Financial_Information/Earnings_Release/2025/Earnings_Release7aeeb433-733b-495c-9b05-bee111e518a5.pdf",
+    "sha256": "18755c36df0cbd31bcf5ed8b2358c3adf1debd0ac31d10430029bd64edbdb095",
+    "issuer": "Telecom Egypt",
+    "page": 2,
+    "table": "Income Statement Summary",
+    "header": "EGP mn H1 25 H1 24 Δ % Q2 25 Q2 24 Δ % YoY Q1 25 Δ % QoQ",
+    "column_count": 8,
+    "targets": [
+      {
+        "quarter": "2024-06-30",
+        "column": 4,
+        "statement": "income-statement",
+        "lines": {"EBITDA": "EBITDA"}
+      }
+    ]
+  }
+]

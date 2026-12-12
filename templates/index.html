@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EGX Financials · {{ pages[page][1] }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</head>
+<body data-page="{{ page }}">
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>EGX Financials</a>
+    <nav aria-label="Financial dashboard">
+      {% for key, (path, label) in pages.items() %}
+        <a href="{{ path }}{% if submitted and not error %}?{{ {'ticker': ticker if key == 'compare' else primary_ticker, 'start': start, 'end': end}|urlencode }}{% endif %}"
+           {% if key == page %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form method="get">
+      <label>
+        {{ 'Tickers, separated by commas' if page == 'compare' else 'Ticker' }}
+        <input name="ticker" {% if page != 'compare' %}list="egx-tickers"{% endif %} value="{{ ticker }}"
+               placeholder="{{ 'e.g. ETEL, SWDY' if page == 'compare' else 'e.g. ETEL' }}"
+               autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      </label>
+      <datalist id="egx-tickers">
+        {% for symbol in tickers %}<option value="{{ symbol }}"></option>{% endfor %}
+      </datalist>
+      <label>Start date <input type="date" name="start" value="{{ start }}" required></label>
+      <label>End date <input type="date" name="end" value="{{ end }}" required></label>
+      <button type="submit">Apply filters</button>
+    </form>
+  </aside>
+  <main>
+    <header class="page-header">
+      <h1>{{ pages[page][1] }}</h1>
+      {% if ticker and not error %}<p><strong>{{ ticker }}</strong> <span>{{ start }} to {{ end }}</span></p>{% endif %}
+    </header>
+    {% if error %}
+      <section role="alert"><p class="error">{{ error }}</p></section>
+    {% elif peers %}
+      <section aria-labelledby="peer-results">
+        <h2 id="peer-results">Company comparison</h2>
+        <p>Common comparison date <time>{{ peer_quarter.isoformat() }}</time>. Amounts are in base units.</p>
+        {% if missing_peers %}<p>No results for this quarter: {{ missing_peers|join(', ') }}.</p>{% endif %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th scope="col">Ticker</th><th scope="col">Revenue</th><th scope="col">Revenue YoY</th>
+              <th scope="col">Net margin</th><th scope="col">ROE</th><th scope="col">ROA</th>
+              <th scope="col">Debt to equity</th><th scope="col">Free cash flow</th>
+            </tr></thead>
+            <tbody>
+              {% for row in peers %}
+                <tr><th scope="row">{{ row.company }}</th>
+                  {% for value, format in [
+                    (row.revenue, '{:,.2f}'), (row.revenue_yoy, '{:.1%}'), (row.net_margin, '{:.1%}'),
+                    (row.roe, '{:.1%}'), (row.roa, '{:.1%}'), (row.debt_to_equity, '{:.2f}×'),
+                    (row.free_cash_flow, '{:,.2f}')
+                  ] %}<td>{{ format.format(value) if value is not none else 'Unavailable' }}</td>{% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% if scatter %}
+        <section aria-labelledby="scatter-title">
+          <h2 id="scatter-title">Debt to equity vs. return on equity</h2>
+          <p>Debt to equity on the horizontal axis. Quarterly ROE on the vertical axis. Exact values are in the comparison table.</p>
+          <div class="scatter" aria-hidden="true">
+            {% for company, x, y, debt_equity, roe in scatter %}
+              <span class="scatter-point" style="left: {{ x }}%; top: {{ y }}%"
+                    title="{{ company }} · {{ '{:.2f}'.format(debt_equity) }}× debt to equity · {{ '{:.1%}'.format(roe) }} ROE">{{ company }}</span>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+    {% elif quarters %}
+      <section class="results" aria-labelledby="results">
+        {% set latest = quarters[-1] %}
+        <h2 id="results">{{ ticker }} quarterly results</h2>
+        <p>Latest quarter in this view ended <time>{{ latest.quarter.isoformat() }}</time>. Amounts are in base units.</p>
+        {% if page == "working_capital" %}
+          <p>Working capital is current assets less current liabilities. Operating working capital is receivables plus inventory less payables.</p>
+          <p>Cycle days use the closing balances and revenue or cost of revenue over {{ quarters|length }} reported quarter{% if quarters|length != 1 %}s{% endif %} in this view.</p>
+        {% endif %}
+        <dl class="metrics">
+          {% set labels = {
+            'revenue': 'Revenue', 'gross_profit': 'Gross profit', 'ebit': 'Operating income',
+            'net_income': 'Net income', 'net_margin': 'Net margin', 'revenue_yoy': 'Revenue YoY',
+            'revenue_qoq': 'Revenue QoQ', 'opex': 'Operating expenses', 'ebitda': 'EBITDA',
+            'operating_cash_flow': 'Operating cash flow', 'free_cash_flow': 'Free cash flow',
+            'assets': 'Total assets', 'liabilities': 'Total liabilities', 'equity': 'Shareholders’ equity',
+            'cash': 'Cash and equivalents', 'debt': 'Debt and leases', 'roe': 'Quarterly ROE', 'roa': 'Quarterly ROA',
+            'current_ratio': 'Current ratio', 'quick_ratio': 'Quick ratio', 'cash_ratio': 'Cash ratio',
+            'debt_to_equity': 'Debt to equity', 'debt_to_assets': 'Debt to assets',
+            'interest_coverage': 'Interest coverage', 'working_capital': 'Working capital',
+            'operating_working_capital': 'Operating working capital', 'dso': 'Days sales outstanding',
+            'dio': 'Days inventory outstanding', 'dpo': 'Days payable outstanding (COGS proxy)',
+            'ccc': 'Cash conversion cycle'
+          } %}
+          {% for metric in page_metrics %}
+            {% set label = labels[metric] %}
+            {% set value = latest_metrics[metric] %}
+            {% set percent = metric in ('net_margin', 'revenue_yoy', 'revenue_qoq', 'roe', 'roa') %}
+            {% set multiple = metric in ('current_ratio', 'quick_ratio', 'cash_ratio', 'debt_to_equity', 'debt_to_assets', 'interest_coverage') %}
+            {% set days = metric in ('dso', 'dio', 'dpo', 'ccc') %}
+            <div>
+              <dt>{{ label }}</dt>
+              <dd{% if value is not none and value < 0 %} class="negative"{% endif %}{% if value is not none and not percent and not multiple and not days %} title="{{ '{:,.2f}'.format(value) }}"{% endif %}>{% if value is none %}Unavailable{% elif percent %}{{ "{:,.1%}".format(value) }}{% elif multiple %}{{ "{:.2f}".format(value) }}×{% elif days %}{{ "{:.1f}".format(value) }} days{% else %}{{ value|compact_amount }}{% endif %}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+        {% if page == "overview" %}
+        <details class="quarterly"><summary>Quarterly revenue and net income</summary>
+        <div aria-hidden="true">
+          <p class="legend"><span class="revenue">Revenue</span><span class="income">Net income</span></p>
+          <div class="chart">
+            {% for quarter, bars in chart %}
+              <div class="quarter">
+                <div class="plot">
+                  <div class="zero" style="top: {{ baseline }}%"></div>
+                  {% for bar in bars %}
+                    {% if bar is not none %}
+                      <div class="bar {{ 'revenue' if loop.first else 'income' }}"
+                           style="top: {{ bar[0] }}%; height: {{ bar[1] }}%"></div>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+                <span class="period">{{ quarter.strftime('%b %y') }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption>Amounts as stored in the financial database</caption>
+            <thead><tr><th scope="col">Quarter end</th><th scope="col">Revenue</th><th scope="col">Net income</th></tr></thead>
+            <tbody>
+              {% for row in quarters %}
+                <tr>
+                  <th scope="row">{{ row.quarter.isoformat() }}</th>
+                  <td>{{ "{:,.2f}".format(row.revenue) if row.revenue is not none else "—" }}</td>
+                  <td>{{ "{:,.2f}".format(row.net_income) if row.net_income is not none else "—" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        </details>
+        {% endif %}
+      </section>
+    {% elif submitted %}
+      <section aria-live="polite"><p>No quarterly results for {{ ticker }} in this date range.</p></section>
+    {% endif %}
+    {% if annual_charts %}
+    <div class="chart-grid">
+      {% for title, unit, series, zero, groups in annual_charts %}
+        <section class="chart-card" aria-labelledby="annual-chart-{{ loop.index }}">
+          <h2 id="annual-chart-{{ loop.index }}">{{ title }}</h2>
+          <p>{{ unit }}.{% if snapshot_charts %} Years with fewer than four selected quarters show the quarter count.{% endif %}</p>
+          {% set bars = title in ("Assets, liabilities and equity", "Cash and debt", "Working capital and current balances", "Return on equity by company", "Asset composition", "Revenue and net income by year") %}
+          <div class="chart-visual" data-chart="{{ 'bar' if bars else 'line' }}" data-unit="{{ unit }}">
+            <div class="chart-legend" aria-label="Chart series">
+              {% for label, key in series %}
+                <button type="button" class="series-{{ loop.index }}" aria-pressed="true">{{ label }}</button>
+              {% endfor %}
+            </div>
+            <div class="canvas-wrap">
+              <canvas aria-hidden="true"></canvas>
+              <div class="chart-tooltip" hidden></div>
+            </div>
+            <script type="application/json">{{ groups|tojson }}</script>
+          </div>
+          <details>
+            <summary>View chart data</summary>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">{{ "Company" if page == "compare" else "Period" }}</th>
+                  {% for label, key in series %}<th scope="col">{{ label }}</th>{% endfor %}
+                </tr></thead>
+                <tbody>
+                  {% for year, bars in groups %}
+                    <tr><th scope="row">{{ year }}</th>
+                      {% for bar in bars %}<td>{{ "{:,.2f}".format(bar[0]) if bar is not none else "Unavailable" }}</td>{% endfor %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </main>
+</body>
+</html>

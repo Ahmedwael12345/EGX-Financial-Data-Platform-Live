@@ -1,0 +1,93 @@
+name: Refresh EGX financial data
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Quarterly refresh, around 06:00 Cairo time (UTC+2/UTC+3 seasonal time).
+    - cron: "0 4 1 1,4,7,10 *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: egx-financial-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v7
+
+      - name: Check database credentials
+        shell: bash
+        env:
+          PGHOST: ${{ secrets.SUPABASE_SESSION_POOLER_HOST }}
+          PGUSER: ${{ secrets.SUPABASE_SESSION_POOLER_USER }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DATABASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${PGHOST:?Add SUPABASE_SESSION_POOLER_HOST to repository Actions secrets}"
+          : "${PGUSER:?Add SUPABASE_SESSION_POOLER_USER to repository Actions secrets}"
+          : "${PGPASSWORD:?Add SUPABASE_DATABASE_PASSWORD to repository Actions secrets}"
+
+      - name: Build loader image
+        run: docker build --target loader --tag egx-loader:ci .
+
+      - name: Scrape and load fresh data
+        shell: bash
+        env:
+          PGHOST: ${{ secrets.SUPABASE_SESSION_POOLER_HOST }}
+          PGPORT: "5432"
+          PGDATABASE: postgres
+          PGUSER: ${{ secrets.SUPABASE_SESSION_POOLER_USER }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DATABASE_PASSWORD }}
+          PGSSLMODE: require
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/egx-pipeline-data"
+          chmod 0777 "${RUNNER_TEMP}/egx-pipeline-data"
+          docker run --rm \
+            --env PGHOST --env PGPORT --env PGDATABASE --env PGUSER \
+            --env PGPASSWORD --env PGSSLMODE \
+            --volume "${RUNNER_TEMP}/egx-pipeline-data:/app/data" \
+            egx-loader:ci --refresh
+
+      - name: Summarize coverage
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import os
+
+          report = Path(os.environ["RUNNER_TEMP"]) / "egx-pipeline-data" / "coverage-audit.json"
+          if not report.exists():
+              print("No coverage report was produced.")
+              raise SystemExit(0)
+          summary = json.loads(report.read_text())["summary"]
+          lines = [
+              "## EGX data refresh coverage",
+              f"- Latest quarter: {summary['latest_quarter']}",
+              f"- Companies in Gold: {summary['gold_tickers']} / {summary['configured_tickers']}",
+              f"- Companies with latest-quarter data: {summary['tickers_with_any_latest_quarter_data']}",
+              f"- Missing latest-quarter companies: {summary['tickers_missing_latest_quarter']}",
+              f"- Missing interior company-quarters: {summary['missing_interior_company_quarters']}",
+              f"- Numeric source records missing from Gold: {summary['numeric_bronze_account_keys_missing_from_gold']}",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+              output.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Save detailed coverage report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: egx-coverage-audit-${{ github.run_number }}
+          path: ${{ runner.temp }}/egx-pipeline-data/coverage-audit.json
+          if-no-files-found: ignore
+          retention-days: 30

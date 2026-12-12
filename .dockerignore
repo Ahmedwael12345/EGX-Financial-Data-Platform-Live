@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!requirements-web.txt
+!requirements-loader.txt
+!app.py
+!templates/
+!templates/index.html
+!static/
+!static/dashboard.css
+!static/dashboard.js
+!src/
+!src/*.py
+!src/filing_fallback.csv
+!src/official_sources.json
+!docker/
+!docker/load_data.py

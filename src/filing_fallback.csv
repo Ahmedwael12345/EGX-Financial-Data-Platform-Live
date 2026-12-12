@@ -1,0 +1,11 @@
+Company,End Of Quarter,Statement Type,Financial Term,Amount,Source URL,Supporting Source URL,Method
+ETEL,"Jun 30, 2024",income-statement,Revenue,20466.279,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=6,,
+ETEL,"Jun 30, 2024",income-statement,Operating Income,4801.482,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=6,,
+ETEL,"Jun 30, 2024",income-statement,Net Income,2629.353,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=6,,
+ETEL,"Jun 30, 2024",income-statement,EBITDA,8143,https://ir.te.eg/IRMedia/Financial_Information/Earnings_Release/2025/Earnings_Release7aeeb433-733b-495c-9b05-bee111e518a5.pdf#page=2,,Issuer-reported EBITDA from earnings release
+ETEL,"Jun 30, 2024",income-statement,Cost of Revenue,12535.181,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=6,,
+ETEL,"Jun 30, 2024",income-statement,Gross Profit,7931.098,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=6,,
+ETEL,"Jun 30, 2024",income-statement,Operating Expenses,3129.616,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=6,,Gross profit less operating profit; matches primary source presentation
+ETEL,"Jun 30, 2024",income-statement,Interest Expense,-3468.474,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=6,,"Consolidated finance cost, consistent with neighboring primary-source quarters"
+ETEL,"Jun 30, 2024",cash-flow-statement,Operating Cash Flow,4285.715,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=9,https://ir.te.eg/IRMedia/Financial_Information/EAS_Consolidated_Statement/2024/EAS_Consolidated_Statement929aae3f-eb46-4af1-802e-c0505961b608.pdf#page=9,H1 net operating cash flow less Q1
+ETEL,"Jun 30, 2024",cash-flow-statement,Capital Expenditures,-12340.101,https://www.rns-pdf.londonstockexchange.com/rns/3370A_1-2024-8-13.pdf#page=9,https://ir.te.eg/IRMedia/Financial_Information/EAS_Consolidated_Statement/2024/EAS_Consolidated_Statement929aae3f-eb46-4af1-802e-c0505961b608.pdf#page=9,H1 less Q1 fixed asset and construction payments; matches primary source CapEx definition

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{assets/**,frontend/**,src/**,dags/**,docker/**,data/**,**/*.pbix,coverage-audit.json,coverage-gaps.csv,pyspark_test.py,__pycache__/**,node_modules/**,.next/**,.git/**,.github/**}"
+    }
+  }
+}
