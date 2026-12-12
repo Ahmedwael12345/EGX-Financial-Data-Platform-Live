@@ -55,6 +55,7 @@ jobs:
             --env PGPASSWORD --env PGSSLMODE \
             --volume "${RUNNER_TEMP}/egx-pipeline-data:/app/data" \
             egx-loader:ci --refresh
+          chmod -R a+rwX "${RUNNER_TEMP}/egx-pipeline-data"
 
       - name: Summarize coverage
         if: always()
