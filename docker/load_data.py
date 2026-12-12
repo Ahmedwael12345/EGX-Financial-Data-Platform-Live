@@ -69,6 +69,7 @@ def write_coverage_report():
                 check=True,
             )
             output.flush()
+            temporary_path.chmod(0o644)
             temporary_path.replace(DATA_DIR / "coverage-audit.json")
         finally:
             temporary_path.unlink(missing_ok=True)
